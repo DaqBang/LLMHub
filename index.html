@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>LLM Hub</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#0e1116;--panel:#171b22;--line:#262c36;--ink:#e8ecf1;--dim:#8a94a3;--acc:#3ddc97;--warn:#ffb020;--bad:#ff5a5f;--me:#1f3b2f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:18px;margin:0;flex:1}
+header h1 span{color:var(--acc)}
+nav{display:flex;border-bottom:1px solid var(--line);background:var(--panel)}
+nav button{flex:1;background:none;border:0;color:var(--dim);padding:12px 4px;font-size:15px;border-bottom:2px solid transparent}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+main{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.view{display:none;flex:1;overflow-y:auto;padding:14px}
+.view.on{display:block}
+#chat.on{display:flex;flex-direction:column;padding:0}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--me);border-color:#2c5a46}
+.m .via{font-size:12px;color:var(--dim);margin-top:6px}
+.m pre{background:#0a0c10;padding:10px;border-radius:8px;overflow-x:auto;font-size:13px}
+.m code{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.m p{margin:0 0 8px}.m p:last-child{margin:0}
+.empty{color:var(--dim);text-align:center;margin:auto;padding:30px}
+form#send{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--panel)}
+textarea{flex:1;resize:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:16px/1.4 inherit;max-height:140px}
+button.btn{background:var(--acc);color:#04140c;border:0;border-radius:12px;padding:0 16px;min-height:44px;font-weight:600;font-size:15px}
+button.ghost{background:none;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 12px;font-size:14px}
+button:disabled{opacity:.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3{margin:0;font-size:16px;flex:1}
+.card label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+.card input[type=text],.card input[type=password],.card input[type=number]{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+.pill{font-size:12px;padding:3px 8px;border-radius:99px;background:#222833;color:var(--dim);white-space:nowrap}
+.pill.ok{background:#123d2a;color:var(--acc)}.pill.cd{background:#3d2f10;color:var(--warn)}.pill.err{background:#3d1416;color:var(--bad)}
+.note{font-size:13px;color:var(--dim)}
+.switch{width:44px;height:26px;accent-color:var(--acc)}
+.bar{height:8px;background:#222833;border-radius:9px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+.toast.on{opacity:.92}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header><h1>LLM <span>Hub</span></h1><button class="ghost" id="newchat">+ Chat baru</button></header>
+<nav><button data-v="chat" class="on">Chat</button><button data-v="prov">Provider</button><button data-v="use">Penggunaan</button></nav>
+<main>
+  <section id="chat" class="view on">
+    <div id="msgs"></div>
+    <form id="send"><textarea id="inp" rows="1" placeholder="Tulis mesej..."></textarea><button class="btn" id="go">Hantar</button></form>
+  </section>
+  <section id="prov" class="view">
+    <p class="note">Susun ikut keutamaan. Bila satu provider kena had (429), ralat atau gagal, app terus cuba yang bawah. Key disimpan dalam browser phone ni sahaja.</p>
+    <div id="plist"></div>
+    <div class="row"><button class="ghost" id="addp">+ Tambah provider</button><button class="ghost" id="exp">Salin backup</button><button class="ghost" id="imp">Import backup</button></div>
+  </section>
+  <section id="use" class="view">
+    <p class="note">Kiraan hari ini (reset tengah malam). Token ialah anggaran (aksara ÷ 4).</p>
+    <div id="ulist"></div>
+    <button class="ghost" id="resetu">Reset kiraan</button>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const today=()=>new Date().toLocaleDateString('en-CA');
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
+
+const DEFAULTS=[
+ {id:'groq',name:'Groq',baseUrl:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',keyUrl:'https://console.groq.com/keys',limit:1000},
+ {id:'gemini',name:'Google Gemini',baseUrl:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash',keyUrl:'https://aistudio.google.com/app/apikey',limit:0},
+ {id:'openrouter',name:'OpenRouter (model :free)',baseUrl:'https://openrouter.ai/api/v1',model:'meta-llama/llama-3.3-70b-instruct:free',keyUrl:'https://openrouter.ai/keys',limit:50},
+ {id:'cohere',name:'Cohere',baseUrl:'https://api.cohere.ai/compatibility/v1',model:'command-a-03-2025',keyUrl:'https://dashboard.cohere.com/api-keys',limit:33},
+ {id:'axforge',name:'AxForge',baseUrl:'https://api.axforge.ai/v1',model:'',keyUrl:'https://console.axforge.ai/',limit:0},
+ {id:'nvidia',name:'NVIDIA NIM',baseUrl:'https://integrate.api.nvidia.com/v1',model:'meta/llama-3.3-70b-instruct',keyUrl:'https://build.nvidia.com/explore/discover',limit:0},
+ {id:'llm7',name:'LLM7.io (tanpa key)',baseUrl:'https://api.llm7.io/v1',model:'',keyUrl:'https://token.llm7.io',limit:0,noKey:true},
+ {id:'ovh',name:'OVHcloud (tanpa key, 2 RPM)',baseUrl:'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',model:'',keyUrl:'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/',limit:0,noKey:true}
+].map(p=>({key:'',enabled:false,...p}));
+
+let provs=load('hub.provs',null)||DEFAULTS;
+let usage=load('hub.usage',{date:today(),p:{}});
+let cool=load('hub.cool',{});
+let status=load('hub.status',{});
+let chat=load('hub.chat',[]);
+let busy=false;
+const persist=()=>{save('hub.provs',provs);save('hub.usage',usage);save('hub.cool',cool);save('hub.status',status)};
+const U=id=>{if(usage.date!==today())usage={date:today(),p:{}};return usage.p[id]??={req:0,tok:0,fail:0}};
+
+// ---------- router ----------
+function setCool(p,ms,why){cool[p.id]=Date.now()+ms;status[p.id]=why;U(p.id).fail++;persist()}
+function usable(p){
+  if(!p.enabled||!p.model||(!p.key&&!p.noKey))return false;
+  if((cool[p.id]||0)>Date.now())return false;
+  if(p.limit&&U(p.id).req>=p.limit)return false;
+  return true;
+}
+function headers(p){const h={'Content-Type':'application/json'};if(p.key)h.Authorization='Bearer '+p.key;return h}
+const url=(p,path)=>p.baseUrl.replace(/\/+$/,'')+path;
+
+async function route(messages,onDelta){
+  const tried=[];
+  for(const p of provs){
+    if(!usable(p))continue;
+    tried.push(p.name);
+    let res;
+    try{
+      res=await fetch(url(p,'/chat/completions'),{method:'POST',headers:headers(p),body:JSON.stringify({model:p.model,messages,stream:true})});
+    }catch(e){setCool(p,5*60e3,'Gagal sambung / CORS');continue}
+    if(!res.ok){
+      const s=res.status, ra=parseFloat(res.headers.get('retry-after'));
+      if(s===429)setCool(p,(ra>0?ra*1e3:60e3),'Had dicapai (429)');
+      else if(s===401||s===403)setCool(p,60*60e3,'Key salah ('+s+')');
+      else if(s===400||s===404)setCool(p,10*60e3,'Model tak sah ('+s+')');
+      else setCool(p,30e3,'Ralat server ('+s+')');
+      continue;
+    }
+    let out='';
+    try{
+      const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+      for(;;){
+        const {value,done}=await rd.read();if(done)break;
+        buf+=dec.decode(value,{stream:true});
+        const lines=buf.split('\n');buf=lines.pop();
+        for(const ln of lines){
+          const t=ln.trim();if(!t.startsWith('data:'))continue;
+          const d=t.slice(5).trim();if(d==='[DONE]')continue;
+          try{const j=JSON.parse(d);const c=j.choices?.[0]?.delta?.content;if(c){out+=c;onDelta(out,p)}}catch{}
+        }
+      }
+    }catch(e){if(!out){setCool(p,60e3,'Stream terputus');continue}}
+    if(!out){setCool(p,60e3,'Jawapan kosong');continue}
+    const u=U(p.id);u.req++;u.tok+=Math.round((JSON.stringify(messages).length+out.length)/4);
+    status[p.id]='OK';persist();
+    return {text:out,via:p.name,tried};
+  }
+  throw new Error(tried.length?'Semua provider gagal: '+tried.join(', ')+'. Semak tab Provider.':'Tiada provider aktif. Pergi tab Provider, isi key dan hidupkan.');
+}
+
+// ---------- chat ----------
+function md(s){
+  const parts=String(s).split(/```/);
+  return parts.map((seg,i)=>{
+    if(i%2){const nl=seg.indexOf('\n');return '<pre><code>'+esc(nl>-1?seg.slice(nl+1):seg)+'</code></pre>'}
+    return esc(seg).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+      .split(/\n{2,}/).map(x=>x.trim()?'<p>'+x.replace(/\n/g,'<br>')+'</p>':'').join('');
+  }).join('');
+}
+function drawChat(){
+  const el=$('#msgs');
+  el.innerHTML=chat.length?chat.map(m=>`<div class="m ${m.role==='user'?'u':''}">${md(m.content)}${m.via?`<div class="via">via ${esc(m.via)}</div>`:''}</div>`).join('')
+   :'<div class="empty">Mula chat. Mesej akan dihantar ke provider pertama yang ada kuota.<br><br>Belum set? Buka tab <b>Provider</b>.</div>';
+  el.scrollTop=el.scrollHeight;
+}
+async function send(){
+  const t=$('#inp').value.trim();if(!t||busy)return;
+  busy=true;$('#go').disabled=true;$('#inp').value='';
+  chat.push({role:'user',content:t});
+  const msg={role:'assistant',content:'…',via:''};chat.push(msg);drawChat();
+  const bubble=$('#msgs').lastElementChild;
+  try{
+    const r=await route(chat.slice(0,-1).slice(-30).map(({role,content})=>({role,content})),(txt,p)=>{
+      msg.content=txt;msg.via=p.name;bubble.innerHTML=md(txt)+`<div class="via">via ${esc(p.name)}</div>`;$('#msgs').scrollTop=1e9;
+    });
+    msg.content=r.text;msg.via=r.via+(r.tried.length>1?` (lepas cuba ${r.tried.length-1} lain)`:'');
+  }catch(e){chat.pop();chat.push({role:'assistant',content:'⚠ '+e.message,via:'sistem',err:true})}
+  chat=chat.filter((m,i,a)=>!(m.err&&i<a.length-1));
+  save('hub.chat',chat);drawChat();busy=false;$('#go').disabled=false;
+}
+
+// ---------- providers ----------
+function pill(p){
+  const cd=(cool[p.id]||0)-Date.now();
+  if(!p.enabled)return '<span class="pill">Mati</span>';
+  if(!p.key&&!p.noKey)return '<span class="pill err">Tiada key</span>';
+  if(!p.model)return '<span class="pill err">Tiada model</span>';
+  if(cd>0)return `<span class="pill cd">${esc(status[p.id]||'Cooldown')} · ${Math.ceil(cd/1e3)}s</span>`;
+  if(p.limit&&U(p.id).req>=p.limit)return '<span class="pill cd">Kuota hari ini habis</span>';
+  return `<span class="pill ${status[p.id]==='OK'?'ok':''}">${status[p.id]==='OK'?'OK':'Sedia'}</span>`;
+}
+function drawProv(){
+  $('#plist').innerHTML=provs.map((p,i)=>`
+  <div class="card" data-i="${i}">
+    <div class="row"><input type="checkbox" class="switch" data-f="enabled" ${p.enabled?'checked':''} aria-label="Hidupkan"><h3>${i+1}. ${esc(p.name)}</h3>${pill(p)}</div>
+    <details><summary class="note" style="margin-top:8px">Tetapan</summary>
+      <label>Nama</label><input type="text" data-f="name" value="${esc(p.name)}">
+      <label>Base URL</label><input type="text" data-f="baseUrl" value="${esc(p.baseUrl)}">
+      <label>API key ${p.keyUrl?`· <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">dapatkan key</a>`:''}</label><input type="password" data-f="key" value="${esc(p.key)}" placeholder="${p.noKey?'Tak wajib':'Tampal key di sini'}" autocomplete="off">
+      <label>Model</label><input type="text" data-f="model" value="${esc(p.model)}" list="ml-${i}"><datalist id="ml-${i}"></datalist>
+      <label>Had request sehari (0 = tiada had)</label><input type="number" data-f="limit" value="${p.limit||0}" min="0">
+      <div class="row" style="margin-top:10px">
+        <button class="ghost" data-a="test">Test</button><button class="ghost" data-a="models">Senarai model</button>
+        <button class="ghost" data-a="up" ${i?'':'disabled'}>▲</button><button class="ghost" data-a="down" ${i<provs.length-1?'':'disabled'}>▼</button>
+        <button class="ghost" data-a="unc">Buang cooldown</button><button class="ghost" data-a="del">Padam</button>
+      </div>
+    </details>
+  </div>`).join('');
+}
+$('#plist').addEventListener('change',e=>{
+  const c=e.target.closest('.card'),f=e.target.dataset.f;if(!c||!f)return;
+  const p=provs[+c.dataset.i];
+  p[f]=e.target.type==='checkbox'?e.target.checked:e.target.type==='number'?+e.target.value:e.target.value.trim();
+  persist();if(f==='enabled')drawProv();
+});
+$('#plist').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const c=b.closest('.card'),i=+c.dataset.i,p=provs[i],a=b.dataset.a;
+  if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;[provs[i],provs[j]]=[provs[j],provs[i]];persist();drawProv();return}
+  if(a==='unc'){delete cool[p.id];status[p.id]='';persist();drawProv();return}
+  if(a==='del'){if(b.dataset.sure){provs.splice(i,1);persist();drawProv()}else{b.dataset.sure=1;b.textContent='Tekan lagi untuk padam'}return}
+  b.disabled=true;const old=b.textContent;b.textContent='...';
+  try{
+    if(a==='test'){
+      const r=await fetch(url(p,'/chat/completions'),{method:'POST',headers:headers(p),body:JSON.stringify({model:p.model,messages:[{role:'user',content:'Balas: OK'}],max_tokens:5})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){status[p.id]='OK';delete cool[p.id];toast('✓ '+p.name+' berfungsi')}
+      else toast('✗ '+r.status+': '+(j.error?.message||j.message||'ralat').slice(0,120));
+    }else{
+      const r=await fetch(url(p,'/models'),{headers:headers(p)});const j=await r.json();
+      const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean);
+      c.querySelector('datalist').innerHTML=ids.map(x=>`<option value="${esc(x)}">`).join('');
+      toast(ids.length+' model dijumpai. Tekan kotak Model untuk pilih.');
+    }
+  }catch(err){toast('✗ Gagal sambung. Mungkin provider ni tak benarkan akses dari browser (CORS).')}
+  persist();b.disabled=false;b.textContent=old;if(a==='test')drawProv();
+});
+$('#addp').onclick=()=>{provs.push({id:'c'+Date.now(),name:'Provider baru',baseUrl:'https://',model:'',key:'',enabled:false,limit:0});persist();drawProv();
+  const last=$('#plist').lastElementChild;last.querySelector('details').open=true;last.scrollIntoView({behavior:'smooth'})};
+$('#exp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(provs));toast('Backup (termasuk key) disalin. Simpan di tempat selamat.')}catch{toast('Tak dapat salin')}};
+$('#imp').onclick=()=>{
+  const t=$('#plist');const box=document.createElement('div');box.className='card';
+  box.innerHTML='<label>Tampal backup</label><input type="text" id="impv"><div class="row" style="margin-top:8px"><button class="btn" id="impgo">Import</button></div>';
+  t.prepend(box);box.querySelector('#impgo').onclick=()=>{try{const v=JSON.parse(box.querySelector('#impv').value);if(!Array.isArray(v))throw 0;provs=v;persist();drawProv();toast('Diimport')}catch{toast('Backup tak sah')}};
+};
+
+// ---------- usage ----------
+function drawUse(){
+  $('#ulist').innerHTML=provs.map(p=>{const u=U(p.id),pct=p.limit?Math.min(100,u.req/p.limit*100):0;
+    return `<div class="card"><div class="row"><h3>${esc(p.name)}</h3>${pill(p)}</div>
+    <div class="note">${u.req} request${p.limit?' / '+p.limit:''} · ~${u.tok.toLocaleString()} token · ${u.fail} gagal</div>
+    ${p.limit?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}</div>`}).join('');
+}
+$('#resetu').onclick=()=>{usage={date:today(),p:{}};cool={};persist();drawUse();toast('Kiraan direset')};
+
+// ---------- ui ----------
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.v));
+  if(b.dataset.v==='prov')drawProv();if(b.dataset.v==='use')drawUse();
+});
+$('#send').onsubmit=e=>{e.preventDefault();send()};
+$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!('ontouchstart' in window)){e.preventDefault();send()}});
+$('#inp').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'});
+$('#newchat').onclick=()=>{chat=[];save('hub.chat',chat);drawChat()};
+setInterval(()=>{
+  if($('#prov').classList.contains('on'))document.querySelectorAll('#plist .card').forEach(c=>{const h=c.querySelector('.row');const old=h.querySelector('.pill');const t=document.createElement('div');t.innerHTML=pill(provs[+c.dataset.i]);old.replaceWith(t.firstChild)});
+  if($('#use').classList.contains('on'))drawUse();
+},5000);
+drawChat();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
